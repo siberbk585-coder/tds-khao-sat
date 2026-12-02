@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Khảo sát TDS</title>
+  <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1>Khảo sát TDS</h1>
+    </div>
+    <div class="connection">
+      <span id="conn-status" class="conn-status" data-state="idle" role="status">Chưa nối mạch</span>
+      <span id="device-meta" class="device-meta"></span>
+      <button id="connect" class="btn btn-primary" type="button">Kết nối USB</button>
+      <button id="connect-ble" class="btn" type="button">Bluetooth</button>
+      <button id="connect-wifi" class="btn" type="button">Wi‑Fi</button>
+      <button id="pull-log" class="btn" type="button" disabled>Tải số trong mạch</button>
+      <button id="clear-log" class="btn btn-danger" type="button" disabled>Xóa bộ nhớ mạch</button>
+    </div>
+  </header>
+
+  <p id="unsupported" class="banner" hidden>
+    Trình duyệt này không đọc được cổng USB. Hãy mở file bằng <strong>Microsoft Edge</strong> hoặc <strong>Google Chrome</strong>.
+  </p>
+
+  <main class="layout">
+    <section class="panel readout" aria-labelledby="readout-heading">
+      <h2 id="readout-heading" class="eyebrow">Mạch đo</h2>
+      <p class="reading"><output id="ppm" class="reading-value">—</output><span class="reading-unit">ppm</span></p>
+      <p class="reading-sub"><output id="mv">—</output> mV</p>
+      <p id="stability" class="stability" data-state="waiting">Chờ số đo</p>
+      <canvas id="spark" class="spark" aria-hidden="true"></canvas>
+    </section>
+
+    <section class="panel record" aria-labelledby="record-heading">
+      <h2 id="record-heading" class="eyebrow">Ghi mẫu so sánh</h2>
+      <form id="record-form" novalidate>
+        <label class="field">
+          <span>TDS trên bút đo (ppm)</span>
+          <input id="pen" name="pen" inputmode="decimal" autocomplete="off" placeholder="ví dụ 12,5" required>
+        </label>
+        <label class="field">
+          <span>Ghi chú <em>(không bắt buộc)</em></span>
+          <input id="note" name="note" autocomplete="off" maxlength="120" placeholder="Điểm khảo sát, loại nước…">
+        </label>
+        <button id="record" class="btn btn-record" type="submit">Ghi mẫu <kbd>Enter</kbd></button>
+        <p id="form-message" class="form-message" role="alert"></p>
+      </form>
+      <p class="hint">Nhúng đầu dò mạch và bút đo vào <strong>cùng một cốc nước</strong>. Chờ dòng <strong>Đã ổn định</strong> rồi nhập số trên bút. Máy lấy trung bình 5 giây gần nhất.</p>
+    </section>
+
+    <section class="panel charts" aria-labelledby="charts-heading">
+      <div class="panel-head">
+        <h2 id="charts-heading" class="eyebrow">Đường chênh lệch</h2>
+        <p id="stats" class="stats"></p>
+      </div>
+      <figure class="chart">
+        <canvas id="chart-history" aria-label="Đường TDS theo thời gian từ số đã lưu trong mạch"></canvas>
+        <figcaption id="history-caption">TDS theo thời gian, lấy từ bộ nhớ mạch.</figcaption>
+      </figure>
+      <figure class="chart">
+        <canvas id="chart-compare" aria-label="Biểu đồ TDS máy so với bút đo"></canvas>
+        <figcaption>Mạch đo so với bút đo. Điểm nằm trên đường chéo là khớp.</figcaption>
+      </figure>
+      <figure class="chart">
+        <canvas id="chart-diff" aria-label="Biểu đồ chênh lệch máy trừ bút"></canvas>
+        <figcaption>Chênh lệch (mạch − bút) theo TDS bút đo. Trên 0: mạch đo cao hơn.</figcaption>
+      </figure>
+    </section>
+
+    <section class="panel records" aria-labelledby="records-heading">
+      <div class="panel-head">
+        <h2 id="records-heading" class="eyebrow">Các mẫu đã ghi <span id="record-count" class="count">0</span></h2>
+        <div class="actions">
+          <button id="export-csv" class="btn" type="button">Xuất file CSV</button>
+          <button id="export-png" class="btn" type="button">Lưu ảnh biểu đồ</button>
+          <button id="clear-all" class="btn btn-danger" type="button">Xoá hết</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Giờ</th>
+              <th scope="col" class="num">Mạch (ppm)</th>
+              <th scope="col" class="num">Bút (ppm)</th>
+              <th scope="col" class="num">Chênh lệch</th>
+              <th scope="col" class="num">mV</th>
+              <th scope="col">Ghi chú</th>
+              <th scope="col"><span class="visually-hidden">Xoá</span></th>
+            </tr>
+          </thead>
+          <tbody id="records-body"></tbody>
+        </table>
+        <p id="records-empty" class="empty">Chưa có mẫu nào. Ghi ít nhất 5 mẫu trải từ 0 đến 20 ppm.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <details class="help">
+      <summary>Hướng dẫn sử dụng</summary>
+      <ol>
+        <li>Cắm mạch ESP32 vào laptop bằng cáp USB. Đầu dò nối chân <code>D32</code> và <code>D33</code>.</li>
+        <li>Bấm <strong>Kết nối USB</strong> và chọn cổng <em>USB-SERIAL CH340</em> hoặc <em>CP210x</em>. Hoặc bấm <strong>Bluetooth</strong> và chọn mạch <em>TDS-…</em>. Hoặc nối Wi‑Fi tên <em>TDS-</em> cộng mã mạch, mật khẩu <code>tds-karofi</code>, rồi bấm <strong>Wi‑Fi</strong>.</li>
+        <li>Số đo được giữ trong bộ nhớ mạch khoảng một tuần (mỗi 10 giây một mẫu). Đường bên phải vẽ từ các số đã lưu. Bấm <strong>Tải số trong mạch</strong> để lưu file CSV. Bấm <strong>Xóa bộ nhớ mạch</strong> để xóa số cũ; việc này không lấy lại được. Không thấy cổng USB: bấm <strong>Hiện mọi cổng</strong> bên dưới.</li>
+        <li>Nhúng đầu dò mạch và bút đo vào cùng cốc nước, chờ <strong>Đã ổn định</strong>, nhập số trên bút, bấm <strong>Ghi mẫu</strong>.</li>
+        <li>Đo nhiều loại nước khác nhau (nước RO, nước lọc, pha loãng nước máy…) để có các điểm trải từ 0 đến 20 ppm.</li>
+        <li>Xong thì bấm <strong>Xuất file CSV</strong> và gửi file đó về để hiệu chỉnh. Dữ liệu được giữ trong máy kể cả khi đóng trình duyệt.</li>
+      </ol>
+      <button id="connect-all" class="btn btn-ghost" type="button">Hiện mọi cổng</button>
+    </details>
+    <span class="version">Phiên bản 1.3 · 01/12/2026</span>
+  </footer>
+
+  <script src="assets/tds-core.js?v=19"></script>
+  <script src="assets/chart.js?v=18"></script>
+  <script src="assets/serial.js?v=15"></script>
+  <script src="assets/link.js?v=15"></script>
+  <script src="assets/app.js?v=19"></script>
+</body>
+</html>

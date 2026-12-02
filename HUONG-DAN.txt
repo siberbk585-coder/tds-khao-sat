@@ -1,0 +1,94 @@
+﻿PHẦN MỀM KHẢO SÁT TDS — HƯỚNG DẪN NHANH (Windows)
+Phiên bản 1.3 · 01/12/2026
+
+Mục đích: đo nước bằng mạch TDS và bút đo TDS cùng lúc, ghi lại hai con số để
+so sánh. File kết quả gửi về để hiệu chỉnh mạch.
+
+
+1. CẦN CÓ
+---------
+- Laptop Windows 10 hoặc 11 có Microsoft Edge hoặc Google Chrome.
+  (Không dùng Firefox: Firefox không đọc được cổng USB.)
+- Bộ mạch ESP32 đã nạp phần mềm và hiệu chỉnh sẵn, cáp USB.
+- Bút đo TDS để so sánh.
+- Không cần mạng Internet, không cần cài phần mềm.
+
+
+2. MỞ PHẦN MỀM
+--------------
+- Giải nén file zip ra một thư mục (ví dụ Desktop\TDS-Khao-sat).
+  Không mở trực tiếp bên trong file zip.
+- Bấm chuột phải vào "TDS-Khao-sat.html" > Open with > Microsoft Edge.
+- Giữ nguyên thư mục "assets" cạnh file html.
+
+
+3. NỐI MẠCH
+-----------
+- Cắm mạch vào laptop bằng cáp USB.
+- Bấm nút "Kết nối USB" ở góc trên bên phải.
+- Chọn cổng "USB-SERIAL CH340 (COMx)" hoặc "CP210x" rồi bấm "Kết nối".
+- Dòng trạng thái chuyển xanh "Đã nối mạch" và hiện mã mạch (ví dụ Mạch 9295A8).
+- Lần sau mở phần mềm, mạch thường tự nối lại. Nếu không, bấm
+  "Kết nối USB" và chọn cổng như trên.
+
+Có thể nối không cần cáp, sau khi mạch đã cắm điện:
+- Bluetooth: bấm "Bluetooth", chọn mạch tên "TDS-" cộng mã mạch (ví dụ TDS-9295A8).
+- Wi-Fi: laptop nối mạng Wi-Fi tên "TDS-" cộng mã mạch, mật khẩu tds-karofi,
+  rồi bấm "Wi-Fi". Laptop phải đang ở mạng đó thì mới vào được mạch.
+
+Không thấy cổng nào trong danh sách:
+  a) Mở "Hướng dẫn sử dụng" ở cuối trang, bấm "Hiện mọi cổng".
+  b) Vẫn không có: mở Device Manager (chuột phải nút Start > Device Manager),
+     xem mục "Ports (COM & LPT)". Nếu thấy thiết bị có dấu chấm than vàng hoặc
+     "USB2.0-Serial" không có số COM, cần cài driver CH340:
+     tải CH341SER.EXE tại trang chính thức của WCH
+     https://www.wch-ic.com/downloads/CH341SER_EXE.html
+     chạy file, bấm INSTALL, rút mạch ra cắm lại.
+  c) Đổi cáp USB khác (một số cáp chỉ để sạc, không truyền dữ liệu).
+
+Báo "Cổng đang được chương trình khác mở": tắt Arduino IDE, PuTTY hoặc
+cửa sổ phần mềm khảo sát thứ hai đang mở, rồi bấm lại "Kết nối USB".
+
+
+4. ĐO VÀ GHI MẪU
+----------------
+1) Rót nước mẫu ra cốc. Nhúng đầu dò mạch và bút đo vào CÙNG một cốc.
+2) Chờ dòng trạng thái dưới số ppm chuyển xanh "Đã ổn định".
+3) Đọc số trên bút đo, gõ vào ô "TDS trên bút đo (ppm)". Dấu phẩy hay dấu chấm
+   đều được (12,5 hoặc 12.5). Máy lấy trung bình 5 giây gần nhất.
+4) Ghi chú nếu cần (điểm khảo sát, loại nước...), bấm "Ghi mẫu" hoặc phím Enter.
+5) Lau khô đầu dò bằng giấy sạch trước khi sang mẫu khác.
+
+Nên đo nhiều loại nước để các điểm trải đều từ 0 đến 20 ppm:
+nước RO, nước sau lõi lọc, nước RO pha thêm một ít nước máy...
+Ít nhất 5 mẫu, càng nhiều càng tốt.
+
+Ý nghĩa thông báo:
+- "Đầu dò khô hoặc nước quá tinh khiết": đầu dò chưa ngập, hoặc nước dưới ~2 ppm.
+- "Hai chân đầu dò bị chập": kiểm tra dây đầu dò.
+- "Đang dao động...": chờ thêm. Vẫn có thể ghi (bấm Ghi mẫu 2 lần),
+  mẫu đó sẽ có dấu ⚠ trong bảng.
+
+
+5. XEM BIỂU ĐỒ VÀ BỘ NHỚ MẠCH
+-----------------------------
+- Đường trên cùng: TDS theo thời gian, lấy từ số mạch đã tự lưu (mỗi 10 giây
+  một mẫu, giữ khoảng một tuần).
+- Biểu đồ giữa: số của mạch so với bút. Điểm nằm trên đường chéo là khớp.
+- Biểu đồ dưới: chênh lệch (mạch − bút). Điểm cam: mạch đo cao hơn bút;
+  điểm xanh dương: mạch đo thấp hơn bút.
+- Bấm "Lưu ảnh biểu đồ" để lưu hình PNG đính kèm báo cáo.
+- "Tải số trong mạch" lưu file CSV các số đo đã ghi trong mạch.
+- "Xóa bộ nhớ mạch" xóa số cũ trong mạch và đường thời gian. Không lấy lại
+  được. Nên tải CSV trước khi xóa.
+
+
+6. GỬI KẾT QUẢ
+--------------
+- Bấm "Xuất file CSV". File lưu vào thư mục Downloads với tên dạng
+  khao-sat-tds_<mã mạch>_<ngày>_<giờ>.csv
+- Gửi file CSV này về bộ phận DQA để hiệu chỉnh. Không cần mở bằng Excel.
+- Dữ liệu mẫu so sánh vẫn được giữ trong trình duyệt khi tắt máy. Chỉ bấm
+  "Xoá hết" sau khi đã gửi file CSV. "Xoá hết" không xóa bộ nhớ trong mạch.
+- Mỗi bộ mạch có mã riêng. Không trộn số đo của hai bộ mạch trong một lần
+  xuất file: xuất và xoá hết trước khi đổi sang bộ mạch khác.
