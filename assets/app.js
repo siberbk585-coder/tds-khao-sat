@@ -212,6 +212,7 @@
       emptyMessage: "Chưa có số đo trong mạch",
     });
     renderRecent(storedRows);
+    updateExportButtons();
     if (storedRows.length === 0) {
       el.historyCaption.textContent = "TDS theo thời gian, lấy từ bộ nhớ mạch.";
       return;
@@ -418,9 +419,15 @@
       return tr;
     });
     el.body.replaceChildren(...rows);
-    el.exportCsv.disabled = records.length === 0;
-    el.exportPng.disabled = records.length === 0;
-    el.clearAll.disabled = records.length === 0;
+    updateExportButtons();
+  }
+
+  function updateExportButtons() {
+    const hasSeries = storedRows.length > 0;
+    const hasCompare = records.length > 0;
+    el.exportCsv.disabled = !hasSeries && !hasCompare;
+    el.exportPng.disabled = !hasSeries && !hasCompare;
+    el.clearAll.disabled = !hasCompare;
   }
 
   function renderCharts() {
@@ -462,8 +469,7 @@
   function fileStamp() {
     const d = new Date();
     const pad = (n) => String(n).padStart(2, "0");
-    const id = (records.find((r) => r.deviceId) || {}).deviceId || "mach";
-    return `khao-sat-tds_${id}_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
   }
 
   function download(blob, filename) {
@@ -478,11 +484,22 @@
   }
 
   function exportCsv() {
-    download(new Blob([toCsv(records)], { type: "text/csv;charset=utf-8" }), `${fileStamp()}.csv`);
+    const stamp = fileStamp();
+    const id = (onlineRow && onlineRow.device) || (storedRows[0] && storedRows[0].device) || "mach";
+    if (storedRows.length > 0) {
+      download(new Blob([storedToCsv(storedRows)], { type: "text/csv;charset=utf-8" }), `so-do-tds_${id}_${stamp}.csv`);
+    }
+    if (records.length > 0) {
+      const compareId = (records.find((r) => r.deviceId) || {}).deviceId || id;
+      download(new Blob([toCsv(records)], { type: "text/csv;charset=utf-8" }), `khao-sat-tds_${compareId}_${stamp}.csv`);
+    }
+    if (storedRows.length === 0 && records.length === 0) {
+      showFormMessage("Chưa có số để xuất", "error");
+    }
   }
 
   function exportPng() {
-    const sources = [el.chartCompare, el.chartDiff];
+    const sources = [el.chartHistory, el.chartCompare, el.chartDiff];
     const gap = 24;
     const out = document.createElement("canvas");
     out.width = Math.max(...sources.map((c) => c.width));
@@ -495,7 +512,8 @@
       ctx.drawImage(canvas, 0, y);
       y += canvas.height + gap;
     }
-    out.toBlob((blob) => blob && download(blob, `${fileStamp()}.png`), "image/png");
+    const pngId = (onlineRow && onlineRow.device) || (records.find((r) => r.deviceId) || {}).deviceId || "mach";
+    out.toBlob((blob) => blob && download(blob, `bieu-do-tds_${pngId}_${fileStamp()}.png`), "image/png");
   }
 
   function clearAll() {
@@ -537,7 +555,12 @@
   }
 
   async function pullStoredLog() {
+    if (!isConnected && storedRows.length > 0) {
+      finishStoredLog(storedRows);
+      return;
+    }
     if (!isConnected) {
+      showFormMessage("Chưa có số trên máy chủ và chưa nối mạch", "error");
       return;
     }
     el.pullLog.disabled = true;

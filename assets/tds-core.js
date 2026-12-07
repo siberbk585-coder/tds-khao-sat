@@ -214,12 +214,32 @@
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 
-  /** CSV số đo đã lưu trong mạch: UTF-8 có BOM, dấu phẩy, dấu chấm thập phân. */
+  function rowUnix(row) {
+    const unix = Number(row && row.unix);
+    const received = Number(row && row.received);
+    if (Number.isFinite(unix) && unix >= 1700000000) {
+      return unix;
+    }
+    if (Number.isFinite(received) && received >= 1700000000) {
+      return received;
+    }
+    return 0;
+  }
+
+  function formatGmt7(unix) {
+    if (!unix) {
+      return "";
+    }
+    return new Date((unix + 7 * 3600) * 1000).toISOString().slice(0, 19).replace("T", " ");
+  }
+
+  /** CSV số đo đã lưu: UTF-8 có BOM, giờ GMT+7, dấu phẩy, dấu chấm thập phân. */
   function storedToCsv(rows) {
-    const header = "seq,unix,thoi_gian_utc,mv,ppm,range";
+    const header = "seq,unix,thoi_gian_gmt7,thoi_gian_utc,mv,ppm,range";
     const lines = rows.map((row) => {
-      const iso = row.unix ? new Date(row.unix * 1000).toISOString() : "";
-      return [row.seq, row.unix || "", iso, row.mv, Number(row.ppm).toFixed(2), row.range || ""].join(",");
+      const unix = rowUnix(row);
+      const iso = unix ? new Date(unix * 1000).toISOString() : "";
+      return [row.seq, unix || "", formatGmt7(unix), iso, row.mv, Number(row.ppm).toFixed(2), row.range || ""].join(",");
     });
     return "﻿" + [header, ...lines].join("\r\n") + "\r\n";
   }

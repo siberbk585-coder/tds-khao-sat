@@ -135,11 +135,12 @@ test("parseLine đọc nhật ký lưu trong mạch", () => {
   assert.equal(core.parseLine("log_rec seq=no unix=0 mv=1 ppm=1 range=direct").type, "other");
 });
 
-test("storedToCsv ghi giờ UTC và ppm hai số lẻ", () => {
+test("storedToCsv ghi giờ GMT+7 và ppm hai số lẻ", () => {
   const unix = 1733011200;
   const csv = core.storedToCsv([{ seq: 4, unix, mv: 2241, ppm: 8.3, range: "direct" }]);
-  assert.ok(csv.startsWith("﻿seq,unix,thoi_gian_utc,mv,ppm,range"));
-  assert.ok(csv.includes(`4,${unix},${new Date(unix * 1000).toISOString()},2241,8.30,direct`));
+  assert.ok(csv.startsWith("﻿seq,unix,thoi_gian_gmt7,thoi_gian_utc,mv,ppm,range"));
+  const gmt7 = new Date((unix + 7 * 3600) * 1000).toISOString().slice(0, 19).replace("T", " ");
+  assert.ok(csv.includes(`4,${unix},${gmt7},${new Date(unix * 1000).toISOString()},2241,8.30,direct`));
 });
 
 test("toCsv có cột đường cong", () => {
