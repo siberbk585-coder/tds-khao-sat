@@ -35,6 +35,7 @@
   let storedRows = [];
   let chartSource = "board";
   let onlineRow = null;
+  let waitingAfterClear = false;
   const CLOUD_API = "https://dqa-karofi.io.vn/tds/api";
 
   const STATUS_TEXT = {
@@ -312,6 +313,10 @@
       }
       el.ppm.textContent = "—";
       el.mv.textContent = "—";
+      if (!isConnected && waitingAfterClear) {
+        setStability("waiting", "Đã xóa. Mạch còn chạy, chờ số mới");
+        return;
+      }
       setStability("waiting", isConnected ? "Chưa nhận được số đo" : "Chờ nối mạch");
       renderRecent(storedRows);
       return;
@@ -617,8 +622,12 @@
     storedRows = [];
     onlineRow = null;
     chartSource = "server";
+    waitingAfterClear = true;
+    el.connStatus.dataset.state = "online";
+    el.connStatus.textContent = device ? `Trực tuyến · mạch ${device} · đã xóa` : "Trực tuyến · đã xóa";
     renderHistory();
     renderRecent([]);
+    setStability("waiting", "Đã xóa. Mạch còn chạy, chờ số mới");
     showFormMessage("Đã xóa số trên máy chủ. Mạch sẽ xóa bộ nhớ khi gửi số lần sau.", "ok");
     return true;
   }
@@ -682,6 +691,11 @@
         storedRows = [];
         onlineRow = null;
         renderHistory();
+        if (waitingAfterClear && !isConnected) {
+          el.connStatus.dataset.state = "online";
+          el.connStatus.textContent = "Trực tuyến · đã xóa, chờ mạch gửi lại";
+          setStability("waiting", "Đã xóa. Mạch còn chạy, chờ số mới");
+        }
       }
       return;
     }
@@ -696,6 +710,7 @@
       device: row.device || "",
     }));
     chartSource = "server";
+    waitingAfterClear = false;
     onlineRow = storedRows[storedRows.length - 1];
     renderHistory();
     if (!isConnected) {

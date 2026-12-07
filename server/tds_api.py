@@ -65,9 +65,18 @@ def row_out(row):
     }
 
 
+CLEAR_HOLD_SEC = 45
+
+
 def pending_clear(con, device):
-    row = con.execute("SELECT op FROM commands WHERE device = ?", (device,)).fetchone()
-    return bool(row and row["op"] == "clear")
+    row = con.execute("SELECT op, created FROM commands WHERE device = ?", (device,)).fetchone()
+    if not row or row["op"] != "clear":
+        return False
+    if int(time.time()) - int(row["created"] or 0) > CLEAR_HOLD_SEC:
+        drop_pending(con, device)
+        con.commit()
+        return False
+    return True
 
 
 def set_pending_clear(con, device):
