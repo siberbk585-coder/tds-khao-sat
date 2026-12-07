@@ -32,9 +32,12 @@
   let logCollect = null;
   let logTimer = null;
   let storedRows = [];
+  let chartSource = "board";
+  let onlineRow = null;
+  const CLOUD_API = "https://dqa-karofi.io.vn/tds/api";
 
   const STATUS_TEXT = {
-    idle: "Chưa nối mạch", connected: "Đã nối mạch", lost: "Mất kết nối",
+    idle: "Chưa nối mạch", connected: "Đã nối mạch", online: "Trực tuyến", lost: "Mất kết nối",
     error: "Lỗi kết nối", warning: "Nhiễu đường truyền", unsupported: "Trình duyệt không hỗ trợ",
   };
   const FIRMWARE_ERRORS = {
@@ -123,6 +126,7 @@
     download(new Blob([storedToCsv(rows)], { type: "text/csv;charset=utf-8" }), `so-do-mach_${id}_${stamp}.csv`);
     showFormMessage(`Đã tải ${rows.length} số đo từ bộ nhớ mạch`, "ok");
     storedRows = rows;
+    chartSource = "board";
     renderHistory();
   }
 
@@ -158,13 +162,28 @@
       return;
     }
     const minutes = points.length ? points[points.length - 1].x : 0;
-    el.historyCaption.textContent = `${storedRows.length} số đã lưu, khoảng ${fmt(minutes, minutes < 10 ? 1 : 0)} phút.`;
+    const where = chartSource === "server" ? "trên máy chủ" : "đã lưu";
+    el.historyCaption.textContent = `${storedRows.length} số ${where}, khoảng ${fmt(minutes, minutes < 10 ? 1 : 0)} phút.`;
+  }
+
+  function showOnlineReadout() {
+    if (!onlineRow || isConnected) {
+      return;
+    }
+    const ppm = Number(onlineRow.ppm);
+    const mv = Number(onlineRow.mv);
+    el.ppm.textContent = Number.isFinite(ppm) ? fmt(ppm, ppm < 10 ? 2 : 1) : "—";
+    el.mv.textContent = Number.isFinite(mv) ? fmt(mv, 0) : "—";
+    el.deviceMeta.textContent = onlineRow.device ? `Mạch ${onlineRow.device} · số từ máy chủ` : "Số từ máy chủ";
+    setStability("stable", "Số mới nhất từ máy chủ");
   }
 
   function handleLine(line) {
     const parsed = parseLine(line);
     if (parsed.type === "log_cleared") {
       storedRows = [];
+      chartSource = "board";
+      onlineRow = null;
       logCollect = null;
       try {
         localStorage.setItem("tds-khao-sat.log-cleared", "1");
@@ -224,6 +243,10 @@
     const summary = summarize(readings);
     const isFresh = Date.now() - lastReadingAt < STALE_MS;
     if (!summary || !isConnected || !isFresh) {
+      if (!isConnected && onlineRow) {
+        showOnlineReadout();
+        return;
+      }
       el.ppm.textContent = "—";
       el.mv.textContent = "—";
       setStability("waiting", isConnected ? "Chưa nhận được số đo" : "Chờ nối mạch");
@@ -530,14 +553,62 @@
   } catch (error) {
     skipSnapshot = false;
   }
+  function applyServerRecords(records) {
+    if (logCollect || !Array.isArray(records)) {
+      return;
+    }
+    if (records.length === 0) {
+      if (chartSource === "server") {
+        storedRows = [];
+        onlineRow = null;
+        renderHistory();
+      }
+      return;
+    }
+    storedRows = records.map((row) => ({
+      seq: row.seq,
+      unix: row.unix || 0,
+      bootMs: row.boot_ms || row.bootMs || 0,
+      mv: row.mv,
+      ppm: row.ppm,
+      range: row.range || "direct",
+      device: row.device || "",
+    }));
+    chartSource = "server";
+    onlineRow = storedRows[storedRows.length - 1];
+    renderHistory();
+    if (!isConnected) {
+      el.connStatus.dataset.state = "online";
+      el.connStatus.textContent = onlineRow.device
+        ? `Trực tuyến · mạch ${onlineRow.device}`
+        : "Trực tuyến";
+      showOnlineReadout();
+    }
+  }
+
+  function refreshOnline() {
+    fetch(`${CLOUD_API}/history?limit=2000`, { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.records)) {
+          applyServerRecords(data.records);
+        }
+      })
+      .catch(() => {});
+  }
+
+  refreshOnline();
+  setInterval(refreshOnline, 10000);
+
   if (!skipSnapshot) {
     fetch("stored-log.json", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (data && Array.isArray(data.records) && data.records.length > 0) {
-          storedRows = data.records;
-          renderHistory();
+        if (chartSource === "server" || !data || !Array.isArray(data.records) || data.records.length === 0) {
+          return;
         }
+        storedRows = data.records;
+        renderHistory();
       })
       .catch(() => {});
   }

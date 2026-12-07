@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Khảo sát TDS</title>
-  <link rel="stylesheet" href="assets/app.css">
+  <link rel="stylesheet" href="assets/app.css?v=20">
 </head>
 <body>
   <header class="topbar">
@@ -107,6 +107,7 @@
       <summary>Hướng dẫn sử dụng</summary>
       <ol>
         <li>Cắm mạch ESP32 vào laptop bằng cáp USB. Đầu dò nối chân <code>D32</code> và <code>D33</code>.</li>
+        <li>Khi mạch đã vào Wi‑Fi văn phòng, đường TDS trên trang này tự cập nhật từ máy chủ, không cần cắm USB.</li>
         <li>Bấm <strong>Kết nối USB</strong> và chọn cổng <em>USB-SERIAL CH340</em> hoặc <em>CP210x</em>. Hoặc bấm <strong>Bluetooth</strong> và chọn mạch <em>TDS-…</em>. Hoặc nối Wi‑Fi tên <em>TDS-</em> cộng mã mạch, mật khẩu <code>tds-karofi</code>, rồi bấm <strong>Wi‑Fi</strong>.</li>
         <li>Số đo được giữ trong bộ nhớ mạch khoảng một tuần (mỗi 10 giây một mẫu). Đường bên phải vẽ từ các số đã lưu. Bấm <strong>Tải số trong mạch</strong> để lưu file CSV. Bấm <strong>Xóa bộ nhớ mạch</strong> để xóa số cũ; việc này không lấy lại được. Không thấy cổng USB: bấm <strong>Hiện mọi cổng</strong> bên dưới.</li>
         <li>Nhúng đầu dò mạch và bút đo vào cùng cốc nước, chờ <strong>Đã ổn định</strong>, nhập số trên bút, bấm <strong>Ghi mẫu</strong>.</li>
@@ -122,6 +123,6 @@
   <script src="assets/chart.js?v=18"></script>
   <script src="assets/serial.js?v=15"></script>
   <script src="assets/link.js?v=15"></script>
-  <script src="assets/app.js?v=19"></script>
+  <script src="assets/app.js?v=20"></script>
 </body>
 </html>

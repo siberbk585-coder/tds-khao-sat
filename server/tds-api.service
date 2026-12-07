@@ -1,0 +1,13 @@
+[Unit]
+Description=TDS readings API
+After=network.target
+
+[Service]
+EnvironmentFile=/etc/tds-api.env
+ExecStart=/usr/bin/python3 /opt/tds-api/tds_api.py
+Restart=on-failure
+User=www-data
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

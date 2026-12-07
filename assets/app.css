@@ -126,8 +126,10 @@ figure {
   background: var(--chart-reference);
 }
 
-.conn-status[data-state="connected"] { color: var(--stable); }
-.conn-status[data-state="connected"]::before { background: var(--stable); box-shadow: 0 0 0 4px var(--stable-soft); }
+.conn-status[data-state="connected"],
+.conn-status[data-state="online"] { color: var(--stable); }
+.conn-status[data-state="connected"]::before,
+.conn-status[data-state="online"]::before { background: var(--stable); box-shadow: 0 0 0 4px var(--stable-soft); }
 .conn-status[data-state="lost"],
 .conn-status[data-state="warning"] { color: var(--warn); }
 .conn-status[data-state="lost"]::before,
