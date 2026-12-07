@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Khảo sát TDS</title>
-  <link rel="stylesheet" href="assets/app.css?v=20">
+  <link rel="stylesheet" href="assets/app.css?v=21">
 </head>
 <body>
   <header class="topbar">
@@ -33,6 +33,19 @@
       <p class="reading"><output id="ppm" class="reading-value">—</output><span class="reading-unit">ppm</span></p>
       <p class="reading-sub"><output id="mv">—</output> mV</p>
       <p id="stability" class="stability" data-state="waiting">Chờ số đo</p>
+      <table class="recent">
+        <caption>5 số gần nhất · GMT+7</caption>
+        <thead>
+          <tr>
+            <th>Giờ</th>
+            <th class="num">ppm</th>
+            <th class="num">mV</th>
+          </tr>
+        </thead>
+        <tbody id="recent-body">
+          <tr><td colspan="3">Chưa có số đo</td></tr>
+        </tbody>
+      </table>
       <canvas id="spark" class="spark" aria-hidden="true"></canvas>
     </section>
 
@@ -123,6 +136,6 @@
   <script src="assets/chart.js?v=18"></script>
   <script src="assets/serial.js?v=15"></script>
   <script src="assets/link.js?v=15"></script>
-  <script src="assets/app.js?v=20"></script>
+  <script src="assets/app.js?v=21"></script>
 </body>
 </html>

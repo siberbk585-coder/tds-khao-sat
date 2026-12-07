@@ -18,6 +18,7 @@
     connectBle: $("connect-ble"), connectWifi: $("connect-wifi"), pullLog: $("pull-log"),
     clearLog: $("clear-log"),
     chartHistory: $("chart-history"), historyCaption: $("history-caption"),
+    recentBody: $("recent-body"),
     chartCompare: $("chart-compare"), chartDiff: $("chart-diff"), count: $("record-count"),
     body: $("records-body"), empty: $("records-empty"), exportCsv: $("export-csv"),
     exportPng: $("export-png"), clearAll: $("clear-all"),
@@ -57,7 +58,41 @@
   }
 
   function fmtTime(iso) {
-    return new Date(iso).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    return new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  }
+
+  function fmtGmt7(unix) {
+    const seconds = Number(unix);
+    if (!Number.isFinite(seconds) || seconds < 1700000000) {
+      return "—";
+    }
+    return new Date(seconds * 1000).toLocaleString("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      hour12: false,
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  }
+
+  function renderRecent(rows) {
+    if (!el.recentBody) {
+      return;
+    }
+    const latest = (rows || []).slice(-5).reverse();
+    if (latest.length === 0) {
+      el.recentBody.innerHTML = "<tr><td colspan=\"3\">Chưa có số đo</td></tr>";
+      return;
+    }
+    el.recentBody.innerHTML = latest.map((row) => {
+      const ppm = Number(row.ppm);
+      const mv = Number(row.mv);
+      const ppmText = Number.isFinite(ppm) ? fmt(ppm, ppm < 10 ? 2 : 1) : "—";
+      const mvText = Number.isFinite(mv) ? fmt(mv, 0) : "—";
+      return `<tr><td>${fmtGmt7(row.unix)}</td><td class="num">${ppmText}</td><td class="num">${mvText}</td></tr>`;
+    }).join("");
   }
 
   // ---------- Lưu trữ trong trình duyệt ----------
@@ -157,13 +192,16 @@
       yLabel: "TDS (ppm)",
       emptyMessage: "Chưa có số đo trong mạch",
     });
+    renderRecent(storedRows);
     if (storedRows.length === 0) {
       el.historyCaption.textContent = "TDS theo thời gian, lấy từ bộ nhớ mạch.";
       return;
     }
     const minutes = points.length ? points[points.length - 1].x : 0;
     const where = chartSource === "server" ? "trên máy chủ" : "đã lưu";
-    el.historyCaption.textContent = `${storedRows.length} số ${where}, khoảng ${fmt(minutes, minutes < 10 ? 1 : 0)} phút.`;
+    const lastClock = fmtGmt7(storedRows[storedRows.length - 1].unix);
+    const clock = lastClock === "—" ? "" : ` · GMT+7 ${lastClock}`;
+    el.historyCaption.textContent = `${storedRows.length} số ${where}, khoảng ${fmt(minutes, minutes < 10 ? 1 : 0)} phút${clock}.`;
   }
 
   function showOnlineReadout() {
@@ -191,6 +229,7 @@
         // Trình duyệt chặn lưu cục bộ thì đường trên màn hình vẫn được xóa.
       }
       renderHistory();
+      renderRecent([]);
       showFormMessage("Đã xóa số đo trong bộ nhớ mạch", "ok");
       return;
     }
@@ -250,6 +289,7 @@
       el.ppm.textContent = "—";
       el.mv.textContent = "—";
       setStability("waiting", isConnected ? "Chưa nhận được số đo" : "Chờ nối mạch");
+      renderRecent(storedRows);
       return;
     }
     const last = summary.last;

@@ -271,6 +271,28 @@ figure {
   margin-top: 16px;
 }
 
+.recent {
+  width: 100%;
+  margin-top: 16px;
+  font-size: 13px;
+}
+
+.recent caption {
+  caption-side: top;
+  text-align: left;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.recent th,
+.recent td {
+  padding: 6px 0;
+}
+
 /* Form ghi mẫu */
 .record form {
   display: grid;
