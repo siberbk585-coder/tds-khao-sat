@@ -154,8 +154,8 @@
     el.connStatus.dataset.state = kind;
     el.connStatus.textContent = detail ? `${STATUS_TEXT[kind] || kind} · ${detail}` : STATUS_TEXT[kind] || kind;
     el.connect.textContent = isConnected && sourceKind === "usb" ? "Đổi cổng" : "Kết nối USB";
-    el.pullLog.disabled = !isConnected;
-    el.clearLog.disabled = !isConnected;
+    el.pullLog.disabled = false;
+    el.clearLog.disabled = false;
     if (kind === "unsupported") {
       el.unsupported.hidden = false;
       el.connect.disabled = true;
@@ -278,6 +278,10 @@
       lastReadingAt = Date.now();
       renderReadout();
     } else if (parsed.type === "error") {
+      if (parsed.code === "log_busy") {
+        showFormMessage("Mạch đang gửi số, bấm xóa lại lần nữa", "error");
+        return;
+      }
       setStability("fault", FIRMWARE_ERRORS[parsed.code] || `Lỗi mạch: ${parsed.code}`);
     }
   }
@@ -569,9 +573,6 @@
   el.connectWifi.addEventListener("click", () => connectKind("wifi", wifiSource));
   el.pullLog.addEventListener("click", pullStoredLog);
   el.clearLog.addEventListener("click", async () => {
-    if (!isConnected || !source.send) {
-      return;
-    }
     const count = storedRows.length;
     const message = count > 0
       ? `Xóa ${count} số đang lưu trong mạch? Đường trên màn hình cũng mất. Không lấy lại được.`
@@ -581,14 +582,22 @@
     }
     el.clearLog.disabled = true;
     try {
+      if (!isConnected) {
+        await connectKind("usb", usbSource, false);
+      }
+      if (!isConnected || !source.send) {
+        showFormMessage("Cần nối USB rồi bấm lại. Bluetooth tắt khi mạch đang gửi số lên mạng.", "error");
+        return;
+      }
       const sent = await source.send("log clear\n");
       if (!sent) {
         showFormMessage("Không gửi được lệnh xóa", "error");
       }
     } catch (error) {
       showFormMessage("Không xóa được bộ nhớ mạch", "error");
+    } finally {
+      el.clearLog.disabled = false;
     }
-    el.clearLog.disabled = !isConnected;
   });
   if (isDemo) {
     el.connectBle.disabled = true;
