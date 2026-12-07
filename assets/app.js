@@ -61,20 +61,39 @@
     return new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   }
 
+  function clockUnix(row) {
+    const now = Date.now() / 1000;
+    const unix = Number(row && row.unix);
+    const received = Number(row && row.received);
+    if (Number.isFinite(unix) && unix >= 1700000000 && Math.abs(now - unix) <= 2 * 24 * 3600) {
+      return unix;
+    }
+    if (Number.isFinite(received) && received >= 1700000000) {
+      return received;
+    }
+    if (Number.isFinite(unix) && unix >= 1700000000) {
+      return unix;
+    }
+    return 0;
+  }
+
   function fmtGmt7(unix) {
     const seconds = Number(unix);
     if (!Number.isFinite(seconds) || seconds < 1700000000) {
       return "—";
     }
-    return new Date(seconds * 1000).toLocaleString("vi-VN", {
+    const parts = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Asia/Ho_Chi_Minh",
       hour12: false,
-      day: "2-digit",
+      year: "numeric",
       month: "2-digit",
+      day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
-    });
+    }).formatToParts(new Date(seconds * 1000));
+    const get = (type) => (parts.find((part) => part.type === type) || {}).value || "";
+    return `${get("hour")}:${get("minute")}:${get("second")} ${get("day")}/${get("month")}/${get("year")}`;
   }
 
   function renderRecent(rows) {
@@ -91,7 +110,7 @@
       const mv = Number(row.mv);
       const ppmText = Number.isFinite(ppm) ? fmt(ppm, ppm < 10 ? 2 : 1) : "—";
       const mvText = Number.isFinite(mv) ? fmt(mv, 0) : "—";
-      return `<tr><td>${fmtGmt7(row.unix)}</td><td class="num">${ppmText}</td><td class="num">${mvText}</td></tr>`;
+      return `<tr><td>${fmtGmt7(clockUnix(row))}</td><td class="num">${ppmText}</td><td class="num">${mvText}</td></tr>`;
     }).join("");
   }
 
@@ -199,7 +218,7 @@
     }
     const minutes = points.length ? points[points.length - 1].x : 0;
     const where = chartSource === "server" ? "trên máy chủ" : "đã lưu";
-    const lastClock = fmtGmt7(storedRows[storedRows.length - 1].unix);
+    const lastClock = fmtGmt7(clockUnix(storedRows[storedRows.length - 1]));
     const clock = lastClock === "—" ? "" : ` · GMT+7 ${lastClock}`;
     el.historyCaption.textContent = `${storedRows.length} số ${where}, khoảng ${fmt(minutes, minutes < 10 ? 1 : 0)} phút${clock}.`;
   }
@@ -608,6 +627,7 @@
     storedRows = records.map((row) => ({
       seq: row.seq,
       unix: row.unix || 0,
+      received: row.received || 0,
       bootMs: row.boot_ms || row.bootMs || 0,
       mv: row.mv,
       ppm: row.ppm,

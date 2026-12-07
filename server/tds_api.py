@@ -47,6 +47,7 @@ def row_out(row):
         "seq": row["seq"],
         "boot_ms": row["boot_ms"],
         "unix": row["unix"],
+        "received": row["received"],
         "mv": row["mv"],
         "ppm": row["ppm"],
         "range": row["range"],
