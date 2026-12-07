@@ -572,21 +572,50 @@
   el.connectBle.addEventListener("click", () => connectKind("ble", bleSource));
   el.connectWifi.addEventListener("click", () => connectKind("wifi", wifiSource));
   el.pullLog.addEventListener("click", pullStoredLog);
+  async function clearOnline() {
+    const device = (onlineRow && onlineRow.device) || (storedRows[0] && storedRows[0].device) || "";
+    if (!device) {
+      showFormMessage("Chưa có mã mạch trên máy chủ để xóa", "error");
+      return false;
+    }
+    const pin = window.prompt("Mã xóa trực tuyến (không cần USB):");
+    if (pin == null) {
+      return false;
+    }
+    const response = await fetch(`${CLOUD_API}/clear`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: device, pin: String(pin).trim() }),
+    });
+    if (!response.ok) {
+      showFormMessage("Mã xóa không đúng hoặc máy chủ từ chối", "error");
+      return false;
+    }
+    storedRows = [];
+    onlineRow = null;
+    chartSource = "server";
+    renderHistory();
+    renderRecent([]);
+    showFormMessage("Đã xóa số trên máy chủ. Mạch sẽ xóa bộ nhớ khi gửi số lần sau.", "ok");
+    return true;
+  }
+
   el.clearLog.addEventListener("click", async () => {
     const count = storedRows.length;
     const message = count > 0
-      ? `Xóa ${count} số đang lưu trong mạch? Đường trên màn hình cũng mất. Không lấy lại được.`
-      : "Xóa toàn bộ số đo trong bộ nhớ mạch? Không lấy lại được.";
+      ? `Xóa ${count} số đang lưu? Đường trên màn hình cũng mất. Không lấy lại được.`
+      : "Xóa toàn bộ số đo? Không lấy lại được.";
     if (!window.confirm(message)) {
       return;
     }
     el.clearLog.disabled = true;
     try {
       if (!isConnected) {
-        await connectKind("usb", usbSource, false);
+        await clearOnline();
+        return;
       }
-      if (!isConnected || !source.send) {
-        showFormMessage("Cần nối USB rồi bấm lại. Bluetooth tắt khi mạch đang gửi số lên mạng.", "error");
+      if (!source.send) {
+        showFormMessage("Cách kết nối này chưa gửi được lệnh xóa", "error");
         return;
       }
       const sent = await source.send("log clear\n");

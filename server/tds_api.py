@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Nhận số đo TDS và phục vụ trang khảo sát.
 
-Khóa nằm trong biến môi trường TDS_UPLOAD_TOKEN, không ghi trong file này.
+Khóa nằm trong biến môi trường TDS_UPLOAD_TOKEN và TDS_CLEAR_PIN, không ghi trong file này.
 """
 
 import json
@@ -9,9 +9,11 @@ import os
 import sqlite3
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 DB_PATH = os.environ.get("TDS_DB", "/var/lib/tds/readings.db")
 TOKEN = os.environ.get("TDS_UPLOAD_TOKEN", "")
+CLEAR_PIN = os.environ.get("TDS_CLEAR_PIN", "")
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("TDS_PORT", "8795"))
 
@@ -37,6 +39,15 @@ def connect():
         )
         """
     )
+    con.execute(
+        """
+        CREATE TABLE IF NOT EXISTS commands (
+            device TEXT PRIMARY KEY,
+            op TEXT NOT NULL,
+            created INTEGER NOT NULL
+        )
+        """
+    )
     con.commit()
     return con
 
@@ -52,6 +63,22 @@ def row_out(row):
         "ppm": row["ppm"],
         "range": row["range"],
     }
+
+
+def pending_clear(con, device):
+    row = con.execute("SELECT op FROM commands WHERE device = ?", (device,)).fetchone()
+    return bool(row and row["op"] == "clear")
+
+
+def set_pending_clear(con, device):
+    con.execute(
+        "INSERT OR REPLACE INTO commands (device, op, created) VALUES (?, 'clear', ?)",
+        (device, int(time.time())),
+    )
+
+
+def drop_pending(con, device):
+    con.execute("DELETE FROM commands WHERE device = ?", (device,))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -75,33 +102,38 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        path = self.path.split("?", 1)[0]
-        if path == "/latest":
+        parsed = urlparse(self.path)
+        if parsed.path == "/latest":
             con = connect()
             row = con.execute("SELECT * FROM readings ORDER BY id DESC LIMIT 1").fetchone()
             con.close()
             self._send(200, {"record": row_out(row) if row else None})
             return
-        if path == "/history":
+        if parsed.path == "/history":
             limit = 2000
-            query = self.path.split("?", 1)[1] if "?" in self.path else ""
-            for part in query.split("&"):
-                if part.startswith("limit="):
-                    try:
-                        limit = max(1, min(5000, int(part.split("=", 1)[1])))
-                    except ValueError:
-                        limit = 2000
+            query = parse_qs(parsed.query)
+            if "limit" in query:
+                try:
+                    limit = max(1, min(5000, int(query["limit"][0])))
+                except ValueError:
+                    limit = 2000
             con = connect()
             rows = con.execute("SELECT * FROM readings ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
             con.close()
             self._send(200, {"records": [row_out(row) for row in reversed(rows)]})
             return
+        if parsed.path == "/inbox":
+            query = parse_qs(parsed.query)
+            device = (query.get("id") or [""])[0][:16]
+            con = connect()
+            flagged = pending_clear(con, device) if device else False
+            con.close()
+            self._send(200, {"clear": flagged})
+            return
         self._send(404, {"error": "not_found"})
 
     def do_POST(self):
-        if self.path.split("?", 1)[0] != "/readings":
-            self._send(404, {"error": "not_found"})
-            return
+        path = urlparse(self.path).path
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
@@ -115,6 +147,22 @@ class Handler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             self._send(400, {"error": "bad_json"})
             return
+        if path == "/clear":
+            device = str(body.get("id") or "")[:16]
+            pin = str(body.get("pin") or "")
+            if not device or not CLEAR_PIN or pin != CLEAR_PIN:
+                self._send(401, {"error": "unauthorized"})
+                return
+            con = connect()
+            con.execute("DELETE FROM readings WHERE device = ?", (device,))
+            set_pending_clear(con, device)
+            con.commit()
+            con.close()
+            self._send(200, {"ok": True, "cleared": True, "clear": True})
+            return
+        if path != "/readings":
+            self._send(404, {"error": "not_found"})
+            return
         if not TOKEN or body.get("token") != TOKEN:
             self._send(401, {"error": "unauthorized"})
             return
@@ -124,10 +172,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         con = connect()
         try:
+            flagged = pending_clear(con, device)
             if body.get("op") == "clear":
                 con.execute("DELETE FROM readings WHERE device = ?", (device,))
+                drop_pending(con, device)
                 con.commit()
-                self._send(200, {"ok": True, "cleared": True})
+                self._send(200, {"ok": True, "cleared": True, "clear": False})
+                return
+            if flagged:
+                self._send(200, {"ok": True, "accepted": 0, "clear": True})
                 return
             readings = body.get("readings") or []
             if not isinstance(readings, list) or len(readings) > 20:
@@ -159,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
                 if cursor.rowcount == 1:
                     accepted += 1
             con.commit()
-            self._send(200, {"ok": True, "accepted": accepted})
+            self._send(200, {"ok": True, "accepted": accepted, "clear": False})
         finally:
             con.close()
 
