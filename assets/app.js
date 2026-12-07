@@ -36,6 +36,13 @@
   let chartSource = "board";
   let onlineRow = null;
   let waitingAfterClear = false;
+  let cloudLive = false;
+  let lastCloudDevice = "";
+  try {
+    lastCloudDevice = localStorage.getItem("tds-khao-sat.device") || "";
+  } catch (error) {
+    lastCloudDevice = "";
+  }
   const CLOUD_API = "https://dqa-karofi.io.vn/tds/api";
 
   const STATUS_TEXT = {
@@ -225,6 +232,29 @@
     el.historyCaption.textContent = `${storedRows.length} số ${where}, khoảng ${fmt(minutes, minutes < 10 ? 1 : 0)} phút${clock}.`;
   }
 
+  function markCloudDevice(id) {
+    if (!id) {
+      return;
+    }
+    lastCloudDevice = id;
+    try {
+      localStorage.setItem("tds-khao-sat.device", id);
+    } catch (error) {
+      // Trình duyệt chặn lưu cục bộ thì vẫn hiện trạng thái trực tuyến.
+    }
+  }
+
+  function showCloudWaiting(message) {
+    if (isConnected) {
+      return;
+    }
+    el.connStatus.dataset.state = "online";
+    el.connStatus.textContent = lastCloudDevice ? `Trực tuyến · mạch ${lastCloudDevice}` : "Trực tuyến";
+    el.ppm.textContent = "—";
+    el.mv.textContent = "—";
+    setStability("waiting", message);
+  }
+
   function showOnlineReadout() {
     if (!onlineRow || isConnected) {
       return;
@@ -234,6 +264,8 @@
     el.ppm.textContent = Number.isFinite(ppm) ? fmt(ppm, ppm < 10 ? 2 : 1) : "—";
     el.mv.textContent = Number.isFinite(mv) ? fmt(mv, 0) : "—";
     el.deviceMeta.textContent = onlineRow.device ? `Mạch ${onlineRow.device} · số từ máy chủ` : "Số từ máy chủ";
+    el.connStatus.dataset.state = "online";
+    el.connStatus.textContent = onlineRow.device ? `Trực tuyến · mạch ${onlineRow.device}` : "Trực tuyến";
     setStability("stable", "Số mới nhất từ máy chủ");
   }
 
@@ -311,12 +343,13 @@
         showOnlineReadout();
         return;
       }
-      el.ppm.textContent = "—";
-      el.mv.textContent = "—";
-      if (!isConnected && waitingAfterClear) {
-        setStability("waiting", "Đã xóa. Mạch còn chạy, chờ số mới");
+      if (!isConnected && cloudLive) {
+        showCloudWaiting(waitingAfterClear ? "Đã xóa. Chờ mạch gửi số mới" : "Chờ mạch gửi số");
+        renderRecent(storedRows);
         return;
       }
+      el.ppm.textContent = "—";
+      el.mv.textContent = "—";
       setStability("waiting", isConnected ? "Chưa nhận được số đo" : "Chờ nối mạch");
       renderRecent(storedRows);
       return;
@@ -601,7 +634,7 @@
   el.connectWifi.addEventListener("click", () => connectKind("wifi", wifiSource));
   el.pullLog.addEventListener("click", pullStoredLog);
   async function clearOnline() {
-    const device = (onlineRow && onlineRow.device) || (storedRows[0] && storedRows[0].device) || "";
+    const device = (onlineRow && onlineRow.device) || (storedRows[0] && storedRows[0].device) || lastCloudDevice || "";
     if (!device) {
       showFormMessage("Chưa có mã mạch trên máy chủ để xóa", "error");
       return false;
@@ -623,8 +656,9 @@
     onlineRow = null;
     chartSource = "server";
     waitingAfterClear = true;
-    el.connStatus.dataset.state = "online";
-    el.connStatus.textContent = device ? `Trực tuyến · mạch ${device} · đã xóa` : "Trực tuyến · đã xóa";
+    cloudLive = true;
+    markCloudDevice(device);
+    showCloudWaiting("Đã xóa. Chờ mạch gửi số mới");
     renderHistory();
     renderRecent([]);
     setStability("waiting", "Đã xóa. Mạch còn chạy, chờ số mới");
@@ -687,16 +721,12 @@
       return;
     }
     if (records.length === 0) {
-      if (chartSource === "server") {
-        storedRows = [];
-        onlineRow = null;
-        renderHistory();
-        if (waitingAfterClear && !isConnected) {
-          el.connStatus.dataset.state = "online";
-          el.connStatus.textContent = "Trực tuyến · đã xóa, chờ mạch gửi lại";
-          setStability("waiting", "Đã xóa. Mạch còn chạy, chờ số mới");
-        }
-      }
+      cloudLive = true;
+      chartSource = "server";
+      storedRows = [];
+      onlineRow = null;
+      renderHistory();
+      showCloudWaiting(waitingAfterClear ? "Đã xóa. Chờ mạch gửi số mới" : "Chờ mạch gửi số");
       return;
     }
     storedRows = records.map((row) => ({
@@ -710,14 +740,12 @@
       device: row.device || "",
     }));
     chartSource = "server";
+    cloudLive = true;
     waitingAfterClear = false;
     onlineRow = storedRows[storedRows.length - 1];
+    markCloudDevice(onlineRow.device);
     renderHistory();
     if (!isConnected) {
-      el.connStatus.dataset.state = "online";
-      el.connStatus.textContent = onlineRow.device
-        ? `Trực tuyến · mạch ${onlineRow.device}`
-        : "Trực tuyến";
       showOnlineReadout();
     }
   }
